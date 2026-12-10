@@ -1933,7 +1933,59 @@ Checked (2026-11-26), with `micro-os-plus-iii-smp2` holding the ports as submodu
 - a local clone without `--recursive`: stopped with the list of empty submodules and the
   `git submodule update --init --recursive` command; nothing written.
 
-## 14.6 Adding code, configuring, building and running
+## 14.6 The SMP suite as the source (`micro-os-plus-iii-suite`)
+
+Since 2026-12 the µOS++ III SMP source is the `smp` branch of
+`dan-maio/micro-os-plus-iii-suite`, checked out locally in
+`~/Work_SMP/micro-os-plus-iii-suite`. It follows upstream's suite: every project is a
+submodule.
+
+| In the suite | What it is | In a workspace |
+| --- | --- | --- |
+| `rtos/` | the kernel and its test harness (`rtos/tests/`) | `micro-os-plus-iii/` |
+| `targets/architectures/<arch>/` | the ports (`aarch64`, `synthetic-posix`, ...) | `<arch>/micro-os-plus-iii-<arch>/` |
+| `targets/devices/<name>/` | the device packages (`bcm283x`, `rp2xxx`, ...) | `aarch32/`, `common/` or `cortexm/` + `micro-os-plus-iii-devices-<name>/` |
+| `3rd-party/<vendor>/<name>/` | the third-party xPacks (`arm-cmsis-core`, `chan-fatfs`, ...) | `3rd-party/<vendor>/<name>/`, or `micro-os-plus-iii/tests/xpacks/@scope/<name>/` |
+
+The workspaces keep the layout they had with `micro-os-plus-iii-smp2`, so `run.sh`, the
+generated READMEs and the guides keep their paths. What the scaffolder reads differently:
+
+- **The kernel.** `kernelSourceDir ()` takes `micro-os-plus-iii/` or `rtos/`, whichever
+  holds the harness (`tests/platforms/`, `tests/board-tests/`, `tests/package.json`).
+- **The packages.** `discoverPackages ()` also reads `targets/architectures/`,
+  `targets/devices/` and `3rd-party/`. A package is known by its `package.json` name: the
+  µOS++ packages by `micro-os-plus-iii-<x>`, linked as
+  `build/<C>/xpacks/@micro-os-plus/<x>`, the others by their full npm name
+  (`@xpack-3rd-party/arm-cmsis-core`), linked under their own scope. `workspaceDir ()` gives
+  the folder in the workspace (`dir`); `srcDir` is the folder in the source.
+- **The platform files.** The suite moved each platform's test lists (`UOS_TESTS_*`), the
+  builder call and the CTest registrations from `CMakeLists.txt` to
+  `cmake/artefacts.cmake`. `platformCmakeFiles ()` returns both; discovery reads them, and
+  the lean pruning, the local tests and the µTest++ QEMU patch edit the one that has the
+  list or the loop.
+- **Build-folder libraries.** A library a platform takes from `build/<C>/xpacks/` that the
+  suite carries is a package: copied into the workspace and linked by `run.sh`
+  (`@xpack-3rd-party/arm-cmsis-core` for the Cortex-M boards, `libucontext` for the
+  synthetic POSIX platform). Only the others still come from the xPack store, through
+  `scripts/env.sh`.
+- **The tests' packages.** `materializeTestXpacks ()` copies the CMSIS RTOS validator and
+  Chan FatFs from the suite's `3rd-party/` into `micro-os-plus-iii/tests/xpacks/`. The
+  source's own `rtos/tests/xpacks/` holds links into the machine's xPack registrations,
+  which the copy skips.
+- **The harness's own test libraries.** The suite's `tests/cmake/project-definitions.cmake`
+  adds upstream's test libraries (`mutex-stress`, `rtos-apis`, `cmsis-os-validator`,
+  `fp-switch`, `blinky`, `instrumentation`, all INTERFACE) for every platform. The lean
+  pruning keeps every `tests/sources/<name>` that a file of `tests/cmake/` names, or the
+  configure step stops.
+- **The toolchain file.** The suite carries the toolchain files in `tests/cmake/toolchains/`
+  (build-helper is no longer an xPack of the tests). `run.sh` uses that folder when the file
+  is there, else build-helper's. A build folder configured with another toolchain file is
+  started again, as a moved one is, because CMake keeps the first one.
+
+A re-scaffold from the suite replaces the copied packages. The workspace's local tests and
+`tests.local.cmake` stay.
+
+## 14.7 Adding code, configuring, building and running
 
 The README's sections "Adding code to a workspace (current layout)" and "Configuring,
 building and running (current layout)" are the reference. In short:

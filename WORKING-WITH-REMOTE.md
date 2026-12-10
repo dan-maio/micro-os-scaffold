@@ -12,9 +12,11 @@ commands are written out.*
 |---|---|---|
 | `micro-os-scaffold` (this one): the scaffolder, its templates and guides | `dan-maio/micro-os-scaffold` | `/home/dan/Downloads/GIT/micro-os-scaffold.git` |
 | `micro-os-scaffold-ctest-examples`: the example workspaces it produced | `dan-maio/micro-os-scaffold-ctest-examples` | `/home/dan/Downloads/GIT/micro-os-scaffold-ctest-examples.git` |
-| `micro-os-plus-iii-smp2`: the µOS++ III SMP source the scaffolder reads (one repository; the four ports are submodules) | `dan-maio/micro-os-plus-iii-smp2` | none (see its `WORKING-WITH-REMOTE.md`) |
+| `micro-os-plus-iii-suite`: the µOS++ III SMP source the scaffolder reads (branch `smp`; every project a submodule), checked out in `~/Work_SMP/micro-os-plus-iii-suite` | `dan-maio/micro-os-plus-iii-suite` | none |
+| `micro-os-plus-iii-smp2`: the earlier source (one repository; the four ports are submodules), still read | `dan-maio/micro-os-plus-iii-smp2` | none (see its `WORKING-WITH-REMOTE.md`) |
 
-All three are public on GitHub, branch `main`.
+All are public on GitHub. The scaffolder and the examples are on branch `main`, the suite
+on `smp`.
 
 The working copy is `/home/dan/Work/micro-os-scaffold`.
 
@@ -67,8 +69,20 @@ node bin/scaffold.js --help
 
 Node.js 18 or newer is all the scaffolder itself needs (no npm packages).
 To scaffold, it needs a µOS++ source: a folder, or git URLs. The current
-source is `micro-os-plus-iii-smp2`. It holds the four ports as git submodules,
-so clone it with `--recursive`:
+source is the suite, `micro-os-plus-iii-suite`, branch `smp`, with every
+project as a submodule. Locally it is `~/Work_SMP/micro-os-plus-iii-suite`;
+elsewhere, clone it with its submodules:
+
+```bash
+git clone --recursive --branch smp https://github.com/dan-maio/micro-os-plus-iii-suite.git ~/Work_SMP/micro-os-plus-iii-suite
+node bin/scaffold.js discover --source ~/Work_SMP/micro-os-plus-iii-suite
+node bin/scaffold.js /path/to/workspace \
+  --source ~/Work_SMP/micro-os-plus-iii-suite \
+  --select aarch64-rpi4b.smp_test0 --yes
+```
+
+The earlier source, `micro-os-plus-iii-smp2`, is still read. It holds the
+four ports as git submodules, so clone it with `--recursive` too:
 
 ```bash
 git clone --recursive https://github.com/dan-maio/micro-os-plus-iii-smp2.git ../micro-os-plus-iii-smp2

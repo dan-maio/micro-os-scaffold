@@ -11,8 +11,10 @@ Zig workspaces use `build.zig.zon` path dependencies.
 
 The repository is on GitHub, `dan-maio/micro-os-scaffold`, with a local bare backup;
 `WORKING-WITH-REMOTE.md` describes cloning, pulling and pushing. The example workspaces are
-in `dan-maio/micro-os-scaffold-ctest-examples`, and the µOS++ III SMP source in
-`dan-maio/micro-os-plus-iii-smp2`.
+in `dan-maio/micro-os-scaffold-ctest-examples`. The µOS++ III SMP source is the suite,
+`dan-maio/micro-os-plus-iii-suite`, branch `smp`, checked out locally in
+`~/Work_SMP/micro-os-plus-iii-suite`; the earlier one, `dan-maio/micro-os-plus-iii-smp2`, is
+still read.
 
 ## Requirements
 
@@ -191,6 +193,22 @@ node bin/scaffold.js /path/to/workspace \
 A local source folder must have its submodules checked out (`git clone --recursive`, or
 `git submodule update --init --recursive` in an existing clone); an empty submodule folder
 stops the scaffolder with that command, before anything is written.
+
+**The SMP suite.** Since 2026-12 the source is `micro-os-plus-iii-suite` (branch `smp`):
+the kernel and its tests in `rtos/`, the ports in `targets/architectures/`, the device
+packages in `targets/devices/`, the third-party xPacks in `3rd-party/`, all submodules. The
+scaffolder reads it as it reads `micro-os-plus-iii-smp2`, and the workspace keeps the same
+layout (`micro-os-plus-iii/`, `aarch64/micro-os-plus-iii-aarch64/`, ...). The third-party
+packages the tests need (`arm-cmsis-core`, Chan FatFs, the CMSIS RTOS validator) come from
+the suite's `3rd-party/`, not from the xPack store. `scaffold.md` section 14.6 has the
+details:
+
+```bash
+node bin/scaffold.js discover --source ~/Work_SMP/micro-os-plus-iii-suite
+node bin/scaffold.js /path/to/workspace \
+  --source ~/Work_SMP/micro-os-plus-iii-suite \
+  --select aarch64-rpi-zero-2w.smp-mat-test --yes
+```
 
 ## Local tests (`scripts/local-tests.txt`)
 

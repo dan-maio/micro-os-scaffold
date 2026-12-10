@@ -118,7 +118,11 @@ link_dependencies() {
   for pair in "${PACKAGES[@]}"; do
     name="${pair%%:*}"
     dir="${pair#*:}"
-    ln -sfn "../../../../../../$dir" "$BUILD_DIR/xpacks/@micro-os-plus/$name"
+    # micro-os-plus-iii-<x> under @micro-os-plus/; a scoped name (the
+    # suite's third-party packages) under its own scope.
+    [[ "$name" == @*/* ]] || name="@micro-os-plus/$name"
+    mkdir -p "$BUILD_DIR/xpacks/${name%/*}"
+    ln -sfn "../../../../../../$dir" "$BUILD_DIR/xpacks/$name"
   done
   # Per-configuration libraries the platform takes from the build folder
   # (arm-cmsis): from the xPack store, found by the scaffolder.
@@ -146,13 +150,31 @@ link_dependencies() {
 }
 
 configure_and_build() {
+  # The toolchain file: tests/cmake/toolchains/ (the SMP suite), else
+  # build-helper's.
+  local toolchain_rel=""
+  if [[ -n "$TOOLCHAIN" ]]; then
+    if [[ -f "$TESTS/cmake/toolchains/$TOOLCHAIN" ]]; then
+      toolchain_rel="cmake/toolchains/$TOOLCHAIN"
+    else
+      toolchain_rel="xpacks/@micro-os-plus/build-helper/cmake/toolchains/$TOOLCHAIN"
+    fi
+  fi
   # A build tree moved with the workspace keeps absolute paths in its CMake
-  # cache: start it again.
+  # cache, and CMake keeps the toolchain file of the first configure: start
+  # it again when either changed.
   if [[ -f "$BUILD_DIR/CMakeCache.txt" ]]; then
-    local cached_dir
+    local cached_dir cached_toolchain
     cached_dir="$(sed -n 's/^CMAKE_CACHEFILE_DIR:INTERNAL=//p' "$BUILD_DIR/CMakeCache.txt" | head -n 1)"
+    # The toolchain file CMake took (CMakeFiles/<version>/CMakeSystem.cmake
+    # includes it); the cache entry alone may already hold a newer value.
+    cached_toolchain="$(sed -n 's/^include("\(.*\))$/\1/p' "$BUILD_DIR"/CMakeFiles/*/CMakeSystem.cmake 2>/dev/null | head -n 1)"
+    cached_toolchain="${cached_toolchain%\"}"
     if [[ "$cached_dir" != "$BUILD_DIR" ]]; then
       echo "== build tree was moved from ${cached_dir:-another folder}; reconfiguring"
+      rm -rf "$BUILD_DIR"
+    elif [[ -n "$toolchain_rel" && -n "$cached_toolchain" && "$cached_toolchain" != "$TESTS/$toolchain_rel" ]]; then
+      echo "== toolchain file changed (${cached_toolchain:-none} -> $toolchain_rel); reconfiguring"
       rm -rf "$BUILD_DIR"
     fi
   fi
@@ -160,7 +182,7 @@ configure_and_build() {
 
   local args=(-S . -B "$BUILD_REL" -G Ninja
               -D "CMAKE_BUILD_TYPE=$BUILD_TYPE" -D "PLATFORM_NAME=$PLATFORM")
-  [[ -n "$TOOLCHAIN" ]] && args+=(-D "CMAKE_TOOLCHAIN_FILE=xpacks/@micro-os-plus/build-helper/cmake/toolchains/$TOOLCHAIN")
+  [[ -n "$toolchain_rel" ]] && args+=(-D "CMAKE_TOOLCHAIN_FILE=$toolchain_rel")
   # Extra CMake options, e.g. UOS_CMAKE_ARGS='-DFOO=1' ./run.sh build
   if [[ -n "${UOS_CMAKE_ARGS:-}" ]]; then
     eval "_extra=(${UOS_CMAKE_ARGS})"
