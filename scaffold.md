@@ -676,7 +676,7 @@ Key files:
 | File | Role |
 | --- | --- |
 | `tests/CMakeLists.txt` | Top-level harness entry point. |
-| `tests/platforms/<platform>/CMakeLists.txt` | Registers the board's tests as CTest cases. |
+| `tests/platforms/<platform>/CMakeLists.txt` | Registers the board's tests as CTest cases (in the SMP suite: `cmake/artefacts.cmake`, which also holds the `UOS_TESTS_*` lists). |
 | `tests/platforms/<platform>/cmake/definitions.cmake` | Compiler flags, defines, platform identity. |
 | `port/test/boards/<board>/board.cmake` | Board facts: CPU, flags, linker scripts, UART, multicore, USB. |
 | `port/test/<board>/tests.cmake` | Per-test hooks: extra sources, includes, defines, linker, CPU count. |
@@ -1747,13 +1747,18 @@ the new layout (`isV2Source ()`: `micro-os-plus-iii/tests/platforms/`, `board-te
 would retarget the machine-wide registrations):
 
 1. links each package the platform names, relative, into
-   `micro-os-plus-iii/tests/build/<C>/xpacks/@micro-os-plus/<name>`; the per-configuration
-   library `@xpacks/arm-cmsis` from the xPack store (`UOS_LIB_ARM_CMSIS` in `scripts/env.sh`);
+   `micro-os-plus-iii/tests/build/<C>/xpacks/@micro-os-plus/<name>`, and each third-party
+   package the source carries under its own scope (from the SMP suite:
+   `@xpack-3rd-party/arm-cmsis-core`, copied to `3rd-party/arm/arm-cmsis-core/`); a
+   per-configuration library the source does not carry (`@xpacks/arm-cmsis` with the earlier
+   source) from the xPack store (`UOS_LIB_ARM_CMSIS` in `scripts/env.sh`);
    the configuration's pinned tools (compiler, QEMU, OpenOCD, CMake, Ninja) into
    `build/<C>/xpacks/.bin`, first on `PATH`;
 2. runs, from `micro-os-plus-iii/tests/`, `cmake -S . -B build/<C> -G Ninja -D CMAKE_BUILD_TYPE=...
-   -D PLATFORM_NAME=<p> -D CMAKE_TOOLCHAIN_FILE=xpacks/@micro-os-plus/build-helper/cmake/toolchains/<file>`
-   (extra options: `UOS_CMAKE_ARGS`), then `cmake --build`;
+   -D PLATFORM_NAME=<p> -D CMAKE_TOOLCHAIN_FILE=cmake/toolchains/<file>` (the SMP suite;
+   with the earlier source `xpacks/@micro-os-plus/build-helper/cmake/toolchains/<file>`;
+   extra options: `UOS_CMAKE_ARGS`), then `cmake --build`. A build folder configured with
+   another toolchain file, or in another place, is removed first;
 3. runs CTest on the selected cases: by default the scaffolded tests and the local ones,
    without `-hwd` (unless nothing else matches); `--hwd`, `--hwd-only`, `all`, a test folder
    name, a CTest name, a selection id or `-R <regex>`. The fixtures (`-reset`, `-sd-make`,
@@ -2056,7 +2061,8 @@ documentation.
 
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
-| `Could not find toolchain file` | The selected toolchain was not copied or the build-helper was over-pruned. | Re-run the scaffolder without `--lean`; check `tests/xpacks/@micro-os-plus/build-helper/cmake/toolchains/`. |
+| `Could not find toolchain file` | The selected toolchain was not copied or the build-helper was over-pruned; or the build folder still names the old build-helper path after a re-scaffold from the SMP suite. | Re-run the scaffolder without `--lean`; check `tests/cmake/toolchains/` (the suite) or `tests/xpacks/@micro-os-plus/build-helper/cmake/toolchains/`; `./run.sh` (2026-12-10 or later) starts such a build folder again, or remove `tests/build/<C>/`. |
+| `Missing .../tests/sources/mutex-stress/CMakeLists.txt` | A workspace from the SMP suite made by a scaffolder older than 2026-12-10, which pruned the test folders the suite's `cmake/project-definitions.cmake` always adds. | Re-scaffold. |
 | `CMAKE_C_COMPILER not set` | The toolchain file is missing or the compiler path is wrong. | Check `tests/scripts/env.sh` and the `tools` section of `scaffold.json`. |
 | `ninja: error: ... missing and no known rule to make it` | A board source directory or linker script was pruned. | Re-run with `--minimal`; check the selected board's `board.cmake` references. |
 | `missing compiler` during `build` | The slim manifest lost the compiler entries. | Re-scaffold (not just `build`) so tool detection runs again. |

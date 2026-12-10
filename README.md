@@ -30,17 +30,17 @@ The tool locator reports anything missing instead of inventing a path.
 
 ```bash
 # What is in the source: platforms, their tests, configurations (read-only)
-node bin/scaffold.js discover --source /home/dan/Desktop/micro-os-plu-iii-smp-pr-github
+node bin/scaffold.js discover --source ~/Work_SMP/micro-os-plus-iii-suite
 
-# One test from a local folder (the folder that holds micro-os-plus-iii/,
-# aarch64/, cortexm/, common/, ...)
+# One test from a local folder: the SMP suite (rtos/, targets/, 3rd-party/),
+# or a folder that holds micro-os-plus-iii/, aarch64/, cortexm/, common/, ...
 node bin/scaffold.js /path/to/output \
-  --source /home/dan/Desktop/micro-os-plu-iii-smp-pr-github \
+  --source ~/Work_SMP/micro-os-plus-iii-suite \
   --select aarch64-rpi4b.smp_test0 --yes
 
 # A whole platform, plus µTest++ and the StateOS stdc++ package
 node bin/scaffold.js /path/to/output \
-  --source /home/dan/Desktop/micro-os-plu-iii-smp-pr-github \
+  --source ~/Work_SMP/micro-os-plus-iii-suite \
   --select cortexm-weactf411 \
   --micro-test-plus https://github.com/micro-os-plus/micro-test-plus-xpack.git \
   --micro-test-plus-ref v6.0.0 --stdcpp --yes
@@ -117,10 +117,15 @@ folder deeper, by architecture:
 The scaffolder recognises it (`micro-os-plus-iii/tests/platforms/` and `board-tests/`) and
 uses a separate pipeline, `lib/v2/`. The old layout keeps the original pipeline.
 
+The SMP suite (`micro-os-plus-iii-suite`, 2026-12) is read by the same pipeline: its kernel
+is `rtos/` (the harness in `rtos/tests/`), the ports and device packages are in `targets/`,
+the third-party xPacks in `3rd-party/`, and each platform names its tests in
+`cmake/artefacts.cmake` rather than in its `CMakeLists.txt` (see "The SMP suite" below):
+
 ```bash
-node bin/scaffold.js discover --source /home/dan/Desktop/micro-os-plu-iii-smp-pr-github
+node bin/scaffold.js discover --source ~/Work_SMP/micro-os-plus-iii-suite
 node bin/scaffold.js /path/to/output \
-  --source /home/dan/Desktop/micro-os-plu-iii-smp-pr-github \
+  --source ~/Work_SMP/micro-os-plus-iii-suite \
   --select cortexm-weactf411.spi-pipeline \
   --micro-test-plus https://github.com/micro-os-plus/micro-test-plus-xpack.git \
   --micro-test-plus-ref v6.0.0 --stdcpp --yes
@@ -131,8 +136,8 @@ node bin/scaffold.js /path/to/output \
 | Selection | `<platform>` (every test) or `<platform>.<test>`, or the ids `discover` prints (`13`, `13.2`); comma-separated |
 | Configurations | from `tests/package.json` (with its `inherit` chain): the platform's `-cmake-gcc-debug` by default, or `--config <name>` |
 | Workspace | mirrors the source: `micro-os-plus-iii/` complete (its `tests/` pruned), the port and device packages the platform names, `third_party/` for the options |
-| Pruning | `tests/platforms/` keeps the selected platforms; a platform keeps its selected own tests; its `UOS_TESTS_*` lists and `cmake/dependencies-folders.cmake` keep the selected shared tests; `tests/sources/` keeps what is still named; build-helper keeps the toolchain files in use; git-ignored folders (`.kilo/`, build trees, caches) and the tool links are not copied |
-| Entry point | `./run.sh` at the workspace root (`build`, `test`, `list`, `all`, `clean`; `--hwd`, `--hwd-only`, `-R`, `-c`). It links the workspace's package copies into `micro-os-plus-iii/tests/build/<C>/xpacks/@micro-os-plus/` (relative links), the per-configuration libraries (`@xpacks/arm-cmsis`) and the pinned tools (`xpacks/.bin`), then runs the configuration's own `cmake -S . -B build/<C> ... -D PLATFORM_NAME=<p> -D CMAKE_TOOLCHAIN_FILE=...`. It never runs `xpm link` |
+| Pruning | `tests/platforms/` keeps the selected platforms; a platform keeps its selected own tests; its `UOS_TESTS_*` lists (in `CMakeLists.txt`, or in the suite `cmake/artefacts.cmake`) and `cmake/dependencies-folders.cmake` keep the selected shared tests; `tests/sources/` keeps what is still named, and what the harness's own `tests/cmake/` files name; build-helper keeps the toolchain files in use; git-ignored folders (`.kilo/`, build trees, caches) and the tool links are not copied |
+| Entry point | `./run.sh` at the workspace root (`build`, `test`, `list`, `all`, `clean`; `--hwd`, `--hwd-only`, `-R`, `-c`). It links the workspace's package copies into `micro-os-plus-iii/tests/build/<C>/xpacks/@micro-os-plus/` (relative links), the third-party packages the source carries under their own scope (`@xpack-3rd-party/arm-cmsis-core`, relative links), the other per-configuration libraries from the xPack store (`@xpacks/arm-cmsis` with the earlier source) and the pinned tools (`xpacks/.bin`), then runs the configuration's own `cmake -S . -B build/<C> ... -D PLATFORM_NAME=<p> -D CMAKE_TOOLCHAIN_FILE=...` (the suite's `tests/cmake/toolchains/<file>`, else build-helper's). It never runs `xpm link` |
 | Tool paths | `scripts/env.sh` (generated), the tool folders pinned by the configuration's `devDependencies` in the xPack store |
 | Results | `build/<C>/ctest.xml`, `ctest.log`; a µTest++ test's TAP report in `build/<C>/mtp-reports/<ctest name>.tap` |
 | `--micro-test-plus` | the board support in `micro-os-plus-iii/tests/mtp/`, the tests in `tests/platforms/<p>/tests/mtp-*/`, the CMake block in that `tests.cmake`; the command line (`argv[0]`, `--output-file`) through the registration helpers in `tests/cmake/uos-tests-run.cmake` (marked `SCAFFOLD µTest++`), and for a Cortex-M platform's inline QEMU `add_test`. A µTest++ test not named `mtp-*` opts in with `set_property (GLOBAL APPEND PROPERTY UOS_MTP_APPS <name>)` |
@@ -173,7 +178,8 @@ shows what was found.
 `xpm install` puts there. The scaffolder copies each one `tests/package.json` declares
 (build-helper, chan-fatfs, the CMSIS RTOS validator) from the xPack store
 (`~/.local/xPacks`), at the declared version. If one is not installed, it prints a warning:
-run `xpm install` once in any checkout of `micro-os-plus-iii/tests`.
+run `xpm install` once in any checkout of `micro-os-plus-iii/tests`. A source that carries
+the package itself (the SMP suite's `3rd-party/`) is copied from there instead.
 
 `scaffold.json` records the URLs and the branch. A re-scaffold without `--source` fetches
 them again, and the workspace README's "Regenerate" command repeats them.
@@ -268,7 +274,7 @@ so a new folder or file is picked up without removing the build tree.
 | the same for a test you want kept across re-scaffolds | `tests.local.cmake` next to `tests.cmake`, as `<hook>_local` functions, and the test's name in `scripts/local-tests.txt` | the generated hooks ask the `_local` twins first (see "Local tests") |
 | the StateOS stdc++ package in a test | return `stateos-stdc++` from the libraries hook (scaffolded with `--stdcpp`); `STATEOS_STDCPP_THREAD_STACK_BYTES` sets the `std::thread` stack | `templates/README_STDC++.md` |
 | board code (drivers, start-up) | `.../platforms/<platform>/src/`, `include/`; the board facts in `cmake/board.cmake` | the platform library |
-| a shared test for several boards | `micro-os-plus-iii/tests/sources/<name>/`, named in each platform's `UOS_TESTS_SOURCES` (and `UOS_TESTS_PORTABLE` for an `os_main ()`-only test) | the builder |
+| a shared test for several boards | `micro-os-plus-iii/tests/sources/<name>/`, named in each platform's `UOS_TESTS_SOURCES` (and `UOS_TESTS_PORTABLE` for an `os_main ()`-only test), in its `CMakeLists.txt` or, from the suite, its `cmake/artefacts.cmake` | the builder |
 | kernel or port code | `micro-os-plus-iii/src/`, `include/`; `<arch>/micro-os-plus-iii-<arch>/src/`, `include/` (new kernel files also go into the kernel's `CMakeLists.txt` `target_sources`) | the CMake INTERFACE libraries |
 | a device driver | the device package (`common/micro-os-plus-iii-devices-bcm283x/`, ...) | the platform's `cmake/dependencies-folders.cmake` names it |
 
