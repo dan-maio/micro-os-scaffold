@@ -1986,6 +1986,15 @@ generated READMEs and the guides keep their paths. What the scaffolder reads dif
   (build-helper is no longer an xPack of the tests). `run.sh` uses that folder when the file
   is there, else build-helper's. A build folder configured with another toolchain file is
   started again, as a moved one is, because CMake keeps the first one.
+- **Folders borrowed from another platform.** A platform's cmake files may name another
+  platform's folders (the MangoPi MQ-Pro's `tests/tests.cmake` compiles the VisionFive 2
+  Lite's `tests/vf2-wifi-ram-disk/` and `tests/emmc-fs-test/`). The copy keeps every
+  `${CMAKE_SOURCE_DIR}/platforms/<other>/...` path a selected platform's `.cmake` files and
+  `CMakeLists.txt` name (comments left out), and nothing else of that platform; without
+  them the generate step stops with "Cannot find source file".
+- **Hardware without a debugger.** `discover` marks a platform `hwd` when it registers cases
+  with `uos_tests_add_hwd ()` / `uos_tests_add_openocd ()`, or with a plain `add_test ()`
+  labelled `"hwd"` (the MangoPi's `xfel` runs, `cmake/xfel-run.cmake`).
 
 A re-scaffold from the suite replaces the copied packages. The workspace's local tests and
 `tests.local.cmake` stay.
