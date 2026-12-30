@@ -170,6 +170,23 @@ CMSIS-DAP probe it finds.)
 **One hardware run at a time**, on the whole machine, unless each OpenOCD
 is pinned to its own probe by serial.
 
+**Tests that wait for the PC** (a USB host tool, a TCP client): start the
+test, find the device the way the suite's `HOWTO.md` says (`lsusb -d
+<vid:pid>` for USB; ping and `ip neigh` with the board's MAC prefix for the
+LAN), then run the test folder's host script. Never open a connection to
+the device's service to check that it is up (for example a `/dev/tcp` probe
+of `wifi-tcp-server`'s port 7): the test serves one client, takes that
+one, and passes on it, so the PASS is worthless and the real transfer gets
+no echo. Check the board's own report (in CTest's `LastTest.log`) for the
+byte count and CRC before trusting the verdict.
+
+**Wi-Fi settings** go only into a build folder's CMake cache
+(`UOS_CMAKE_ARGS="-D WIFI_TEST_SSID=... -D WIFI_TEST_PASS=..." ./run.sh
+build`, the values read inside the same command from a git-ignored file or
+another build cache). Keep that command's output in a scratch file, print
+only redacted lines, then delete it; check the cache entries by their length
+only.
+
 A case passed only when CTest says so (`Passed`, and the summary
 `100% tests passed`). A hardware case reports `RESULT: PASS`, `RESULT: FAIL`
 or `RESULT: SKIP`.
