@@ -185,11 +185,11 @@ and stop. The board-by-board procedure is in the suite's `HOWTO.md`
 | Workspace | Board | Probe and notes |
 | --- | --- | --- |
 | `.` (root), `weactf411-spi-stdcpp` | WeAct STM32F411 | CMSIS-DAP; select with `UOS_HW_ADAPTER_SERIAL` when several probes are plugged in |
-| `pico2-smp-stdcpp` | Pico 2 (RP2350, 2x M33) | Raspberry Pi Debug Probe, `UOS_HW_ADAPTER_SERIAL` |
+| `pico2-smp-stdcpp` | Pico 2 (RP2350, 2x M33) | Raspberry Pi Debug Probe, `UOS_HW_ADAPTER_SERIAL`. If every case fails at once with `Failed to read memory at 0xe000ed00` / `Examination failed`, the RP2350 last booted a RISC-V image: ask the user to boot it once in Arm mode (BOOTSEL and an Arm `.uf2`) |
 | `rpi4b-smp` | Raspberry Pi 4 B, AArch64 | CMSIS-DAP JTAG probe on a Pico |
-| `rpi-zero-2w-aarch32*`, `rpi-zero-2w-aarch64*` | Pi Zero 2 W | `PROBE=jlink` (default), `olimex`, `cmsis-dap`; AArch32 needs the 32-bit boot |
+| `rpi-zero-2w-aarch32*`, `rpi-zero-2w-aarch64*` | Pi Zero 2 W | `PROBE=jlink` (default), `olimex`, `cmsis-dap` (with the JTAG probe on Pico, plus `UOS_HW_ADAPTER_SERIAL`); AArch32 needs the 32-bit boot. In the `*-usb-stdcpp` workspaces run the non-USB cases with `-R`, then each USB test alone: start it, wait for the gadget (`lsusb -d 1d6b:0104`), then run the test folder's `host_xfer.py` (pyusb, no serial port) |
 | `luckfox-lyra` | Luckfox Lyra (RK3506) | USB tests need the host tool of `smp_test6` |
-| `riscv-mangopi-mq-pro` | MangoPi MQ-Pro (D1) | `UOS_MQPRO_LOADER=jtag` (the default here: openocd-d1 and the pico-d1-probe, after `xfel ddr d1` and `xfel jtag`; no microSD card, so the 4 SD card tests SKIP) or `UOS_MQPRO_LOADER=xfel` (with the microSD card; the board in FEL before each run) |
+| `riscv-mangopi-mq-pro` | MangoPi MQ-Pro (D1) | `UOS_MQPRO_LOADER=jtag` (the default here: openocd-d1 and the pico-d1-probe `1209:0001` on the microSD sniffer; no card, so the 4 SD card tests SKIP) or `UOS_MQPRO_LOADER=xfel` (no probe, the microSD card in; run the 4 SD card tests by name). Both need the board in FEL (`xfel version` answers) before the run. The runner (`cmake/jtag-run.cmake`) does `xfel ddr d1` and `xfel jtag` itself before each test: **never run them by hand first**; done twice, the FEL boot ROM stops answering ("usb bulk send error") until the user replugs the OTG cable |
 
 ## Rules that always apply
 
