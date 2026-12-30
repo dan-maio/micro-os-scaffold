@@ -12,9 +12,22 @@ Zig workspaces use `build.zig.zon` path dependencies.
 The repository is on GitHub, `dan-maio/micro-os-scaffold`, with a local bare backup;
 `WORKING-WITH-REMOTE.md` describes cloning, pulling and pushing. The example workspaces are
 in `dan-maio/micro-os-scaffold-ctest-examples`. The µOS++ III SMP source is the suite,
-`dan-maio/micro-os-plus-iii-suite`, branch `smp`, checked out locally in
+`dan-maio/micro-os-plus-iii-suite`, branch `smp-development-8.1`, checked out locally in
 `~/Work_SMP/micro-os-plus-iii-suite`; the earlier one, `dan-maio/micro-os-plus-iii-smp2`, is
 still read.
+
+## Claude Code: the agent and the skill
+
+`.claude/` holds a Claude Code agent and its skill for the whole path, from the clones to
+the test results:
+
+| File | What it does |
+| --- | --- |
+| `.claude/skills/uos-scaffold-workspace/SKILL.md` | the commands, step by step: clone the scaffolder and the suite (branch `smp-development-8.1`, all submodules), `discover`, scaffold or re-scaffold, keep local tests and files (`scripts/local-tests.txt`), build, run the native and QEMU tests, and the hardware tests board by board, with the safety rules (serial ports, probes, SD cards, Wi-Fi credentials) |
+| `.claude/agents/uos-scaffolder.md` | an agent that follows the skill: at each start it checks or makes the clones, scaffolds a new workspace or re-scaffolds the existing ones (by default the ten of `micro-os-scaffold-ctest-examples`), builds and tests them, and reports; it commits and pushes only with the user's approval |
+
+In Claude Code, from this folder: "use the uos-scaffolder agent to re-scaffold all
+examples from the suite", or "/uos-scaffold-workspace" for the skill alone.
 
 ## Requirements
 
@@ -32,7 +45,7 @@ The tool locator reports anything missing instead of inventing a path.
 # What is in the source: platforms, their tests, configurations (read-only)
 node bin/scaffold.js discover --source ~/Work_SMP/micro-os-plus-iii-suite
 
-# One test from a local folder: the SMP suite (rtos/, targets/, 3rd-party/),
+# One test from a local folder: the SMP suite (rtos/, targets/, external/),
 # or a folder that holds micro-os-plus-iii/, aarch64/, cortexm/, common/, ...
 node bin/scaffold.js /path/to/output \
   --source ~/Work_SMP/micro-os-plus-iii-suite \
@@ -56,6 +69,7 @@ node bin/scaffold.js /path/to/output \
 cd /path/to/output
 ./run.sh list      # build, list the CTest cases
 ./run.sh           # build, run the selected tests (no hardware cases)
+./run.sh --hwd-only  # the hardware cases, with the board and the probe connected
 ```
 
 `--select` takes `<platform>` (all its tests) or `<platform>.<test>`, or the ids `discover`
@@ -119,7 +133,7 @@ uses a separate pipeline, `lib/v2/`. The old layout keeps the original pipeline.
 
 The SMP suite (`micro-os-plus-iii-suite`, 2026-12) is read by the same pipeline: its kernel
 is `rtos/` (the harness in `rtos/tests/`), the ports and device packages are in `targets/`,
-the third-party xPacks in `3rd-party/`, and each platform names its tests in
+the third-party xPacks in `external/` (`3rd-party/` on branch `smp`), and each platform names its tests in
 `cmake/artefacts.cmake` rather than in its `CMakeLists.txt` (see "The SMP suite" below):
 
 ```bash
@@ -179,7 +193,7 @@ shows what was found.
 (build-helper, chan-fatfs, the CMSIS RTOS validator) from the xPack store
 (`~/.local/xPacks`), at the declared version. If one is not installed, it prints a warning:
 run `xpm install` once in any checkout of `micro-os-plus-iii/tests`. A source that carries
-the package itself (the SMP suite's `3rd-party/`) is copied from there instead.
+the package itself (the SMP suite's `external/`) is copied from there instead.
 
 `scaffold.json` records the URLs and the branch. A re-scaffold without `--source` fetches
 them again, and the workspace README's "Regenerate" command repeats them.
@@ -200,13 +214,15 @@ A local source folder must have its submodules checked out (`git clone --recursi
 `git submodule update --init --recursive` in an existing clone); an empty submodule folder
 stops the scaffolder with that command, before anything is written.
 
-**The SMP suite.** Since 2026-12 the source is `micro-os-plus-iii-suite` (branch `smp`):
-the kernel and its tests in `rtos/`, the ports in `targets/architectures/`, the device
-packages in `targets/devices/`, the third-party xPacks in `3rd-party/`, all submodules. The
+**The SMP suite.** Since 2026-12 the source is `micro-os-plus-iii-suite`, since 2026-12-30
+on branch `smp-development-8.1` (upstream's 8.1 kernel line; `smp` is still read): the
+kernel and its tests in `rtos/`, the ports in `targets/architectures/`, the device packages
+in `targets/devices/`, the third-party xPacks in `external/` (`3rd-party/` on `smp`; on
+8.1 it holds only lwIP), all submodules. The
 scaffolder reads it as it reads `micro-os-plus-iii-smp2`, and the workspace keeps the same
 layout (`micro-os-plus-iii/`, `aarch64/micro-os-plus-iii-aarch64/`, ...). The third-party
 packages the tests need (`arm-cmsis-core`, Chan FatFs, the CMSIS RTOS validator) come from
-the suite's `3rd-party/`, not from the xPack store. `scaffold.md` section 14.6 has the
+the suite's `external/`, not from the xPack store. `scaffold.md` section 14.6 has the
 details:
 
 ```bash
@@ -287,7 +303,8 @@ Everything goes through `./run.sh` at the workspace root:
 
 ```bash
 ./run.sh list                 # build, then list the CTest cases (* selected, L local)
-./run.sh                      # build, then run the selected tests (no hardware cases)
+./run.sh                      # build, then run the selected tests (no hardware cases;
+                              # on a hardware-only platform it runs nothing)
 ./run.sh <test>               # one test, by folder name (all its cases)
 ./run.sh --hwd                # the selected tests, hardware cases included
 ./run.sh --hwd-only <test>    # only the hardware case(s)

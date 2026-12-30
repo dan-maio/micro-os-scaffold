@@ -592,7 +592,7 @@ cd tests
 | Option | Meaning |
 | --- | --- |
 | `-c`, `--config <name>` | the build configuration (default: the first in `scaffold.json`) |
-| `--hwd` | include the hardware cases (they also run when the named test has no other image) |
+| `--hwd` | include the hardware cases (they also run when a test named on the command line, or matched by `-R`, has no other image; a bare `./run.sh` on a hardware-only platform runs nothing, since 2026-12-30) |
 | `--all` | every CTest case registered in the build tree |
 | `--list` | list the registered cases; the selected ones are marked `*` |
 | `--regex <re>` | ad-hoc CTest regular expression |
@@ -1940,17 +1940,19 @@ Checked (2026-11-26), with `micro-os-plus-iii-smp2` holding the ports as submodu
 
 ## 14.6 The SMP suite as the source (`micro-os-plus-iii-suite`)
 
-Since 2026-12 the µOS++ III SMP source is the `smp` branch of
-`dan-maio/micro-os-plus-iii-suite`, checked out locally in
-`~/Work_SMP/micro-os-plus-iii-suite`. It follows upstream's suite: every project is a
-submodule.
+Since 2026-12 the µOS++ III SMP source is `dan-maio/micro-os-plus-iii-suite`, checked out
+locally in `~/Work_SMP/micro-os-plus-iii-suite`. It follows upstream's suite: every project
+is a submodule. Since 2026-12-30 the branch is `smp-development-8.1`, upstream's 8.1 kernel
+line with the SMP layer on top: the kernel (`rtos`) and the five ports are on
+`smp-development-8.1`, the device packages stay on `smp` or `xpack-development`. The
+earlier branch, `smp`, is still read.
 
 | In the suite | What it is | In a workspace |
 | --- | --- | --- |
 | `rtos/` | the kernel and its test harness (`rtos/tests/`) | `micro-os-plus-iii/` |
 | `targets/architectures/<arch>/` | the ports (`aarch64`, `synthetic-posix`, ...) | `<arch>/micro-os-plus-iii-<arch>/` |
 | `targets/devices/<name>/` | the device packages (`bcm283x`, `rp2xxx`, ...) | `aarch32/`, `common/` or `cortexm/` + `micro-os-plus-iii-devices-<name>/` |
-| `3rd-party/<vendor>/<name>/` | the third-party xPacks (`arm-cmsis-core`, `chan-fatfs`, ...) | `3rd-party/<vendor>/<name>/`, or `micro-os-plus-iii/tests/xpacks/@scope/<name>/` |
+| `external/<vendor>/<name>/` (`smp-development-8.1`), `3rd-party/<vendor>/<name>/` (`smp`) | the third-party xPacks (`arm-cmsis-core`, `chan-fatfs`, ...); on 8.1, `3rd-party/` holds only lwIP | `external/<vendor>/<name>/`, or `micro-os-plus-iii/tests/xpacks/@scope/<name>/` |
 
 The workspaces keep the layout they had with `micro-os-plus-iii-smp2`, so `run.sh`, the
 generated READMEs and the guides keep their paths. What the scaffolder reads differently:
@@ -1958,7 +1960,7 @@ generated READMEs and the guides keep their paths. What the scaffolder reads dif
 - **The kernel.** `kernelSourceDir ()` takes `micro-os-plus-iii/` or `rtos/`, whichever
   holds the harness (`tests/platforms/`, `tests/board-tests/`, `tests/package.json`).
 - **The packages.** `discoverPackages ()` also reads `targets/architectures/`,
-  `targets/devices/` and `3rd-party/`. A package is known by its `package.json` name: the
+  `targets/devices/`, `external/` and `3rd-party/`. A package is known by its `package.json` name: the
   µOS++ packages by `micro-os-plus-iii-<x>`, linked as
   `build/<C>/xpacks/@micro-os-plus/<x>`, the others by their full npm name
   (`@xpack-3rd-party/arm-cmsis-core`), linked under their own scope. `workspaceDir ()` gives
@@ -1974,7 +1976,7 @@ generated READMEs and the guides keep their paths. What the scaffolder reads dif
   synthetic POSIX platform). Only the others still come from the xPack store, through
   `scripts/env.sh`.
 - **The tests' packages.** `materializeTestXpacks ()` copies the CMSIS RTOS validator and
-  Chan FatFs from the suite's `3rd-party/` into `micro-os-plus-iii/tests/xpacks/`. The
+  Chan FatFs from the suite's `external/` (`3rd-party/` on `smp`) into `micro-os-plus-iii/tests/xpacks/`. The
   source's own `rtos/tests/xpacks/` holds links into the machine's xPack registrations,
   which the copy skips.
 - **The harness's own test libraries.** The suite's `tests/cmake/project-definitions.cmake`
