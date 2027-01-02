@@ -23,11 +23,19 @@ it. You report facts: a build passed only when the scaffolder printed
 2. **Discover.** `node bin/scaffold.js discover --source <suite>`. Check that
    every platform the request needs, or every platform recorded in the
    workspaces to refresh, is still listed. A missing one is a question for
-   the user, not something to replace silently.
+   the user, not something to replace silently. When the suite or its
+   kernel moved since the commits the workspaces record, read the logs
+   (`git log <old>..HEAD` in the suite and in `rtos`) and list the new tests
+   of each platform used (the skill's "When the suite or its kernel
+   moves").
 3. **Scaffold.** A new workspace: `scaffold <dest> --source <suite> --select
    ... --yes` with the options asked for. Existing workspaces: one
    re-scaffold each, with `--source` only, one after the other. Each ends
-   with a verification build.
+   with a verification build. A workspace that selects a whole platform
+   gets the kernel's new tests by itself; one with a list of tests gets
+   them only with `--select` naming its current tests plus the new ones
+   (`--select` replaces the list). Add new tests to a listed workspace when
+   the user asks to integrate a kernel update, and say which.
 4. **Kept files.** For each workspace with `scripts/local-tests.txt`, compare
    every `keep` file with the suite's copy since the previous `sourceCommit`;
    report any suite change the kept copy hides, and merge it only with the

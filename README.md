@@ -222,8 +222,12 @@ in `targets/devices/`, the third-party xPacks in `external/` (`3rd-party/` on `s
 scaffolder reads it as it reads `micro-os-plus-iii-smp2`, and the workspace keeps the same
 layout (`micro-os-plus-iii/`, `aarch64/micro-os-plus-iii-aarch64/`, ...). The third-party
 packages the tests need (`arm-cmsis-core`, Chan FatFs, the CMSIS RTOS validator) come from
-the suite's `external/`, not from the xPack store. `scaffold.md` section 14.6 has the
-details:
+the suite's `external/`, not from the xPack store. The branch moves: on 2027-01-02 the
+suite was at `55c6b82`, its kernel at `e215ef4c` (with upstream's
+`xpack-development-8.1-posix` merged, and the new SMP tests `smp-wake-test` and
+`smp-cpu-online-test`). A re-scaffold with `--source` alone keeps a workspace's list of
+tests; new tests need `--select` (the skill's "When the suite or its kernel moves").
+`scaffold.md` section 14.6 has the details:
 
 ```bash
 node bin/scaffold.js discover --source ~/Work_SMP/micro-os-plus-iii-suite

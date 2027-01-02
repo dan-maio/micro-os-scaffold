@@ -1984,6 +1984,17 @@ generated READMEs and the guides keep their paths. What the scaffolder reads dif
   `fp-switch`, `blinky`, `instrumentation`, all INTERFACE) for every platform. The lean
   pruning keeps every `tests/sources/<name>` that a file of `tests/cmake/` names, or the
   configure step stops.
+- **Board tests that wrap a portable source.** A board test may be a thin `main.cpp` that
+  `#include`s a portable one (the Pico 2's `smp-wake-test` and `smp-cpu-online-test`:
+  `#include "../../../../sources/smp-wake-test/main.cpp"`, since kernel `e215ef4c`). The
+  lean pruning keeps every `tests/sources/<name>` that a selected board test's own source
+  files include this way (since 2027-01-02).
+- **Groups of board tests.** A folder of a platform's `tests/` without sources of its own,
+  whose subfolders hold tests (`<group>/<name>/<variant>/main.cpp`), is one board test for
+  `discover` and the pruning: the Pi 4 B's `tutor` (42 CTest cases, since kernel
+  `e215ef4c`) is listed as `aarch64-rpi4b.tutor`, and removed from a workspace that does
+  not select it (since 2027-01-02; before, it was copied and built in every Pi 4 B
+  workspace, as the board builder builds every folder beside `tests.cmake`).
 - **The toolchain file.** The suite carries the toolchain files in `tests/cmake/toolchains/`
   (build-helper is no longer an xPack of the tests). `run.sh` uses that folder when the file
   is there, else build-helper's. A build folder configured with another toolchain file is
@@ -2073,6 +2084,7 @@ documentation.
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
 | `Could not find toolchain file` | The selected toolchain was not copied or the build-helper was over-pruned; or the build folder still names the old build-helper path after a re-scaffold from the SMP suite. | Re-run the scaffolder without `--lean`; check `tests/cmake/toolchains/` (the suite) or `tests/xpacks/@micro-os-plus/build-helper/cmake/toolchains/`; `./run.sh` (2026-12-10 or later) starts such a build folder again, or remove `tests/build/<C>/`. |
+| `fatal error: ../../../../sources/<name>/main.cpp: No such file or directory` | A board test that wraps a portable source (the Pico 2's `smp-wake-test`), scaffolded by a scaffolder older than 2027-01-02, which pruned that source. | Re-scaffold. |
 | `Missing .../tests/sources/mutex-stress/CMakeLists.txt` | A workspace from the SMP suite made by a scaffolder older than 2026-12-10, which pruned the test folders the suite's `cmake/project-definitions.cmake` always adds. | Re-scaffold. |
 | `CMAKE_C_COMPILER not set` | The toolchain file is missing or the compiler path is wrong. | Check `tests/scripts/env.sh` and the `tools` section of `scaffold.json`. |
 | `ninja: error: ... missing and no known rule to make it` | A board source directory or linker script was pruned. | Re-run with `--minimal`; check the selected board's `board.cmake` references. |

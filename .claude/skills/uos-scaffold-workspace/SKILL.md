@@ -120,6 +120,47 @@ folder is the WeAct F411 workspace), one after the other, never two at once.
 Afterwards check `scaffold.json`: `sourceCommit` is the suite's commit and
 `kernel.commit` the `rtos` commit.
 
+### When the suite or its kernel moves
+
+The `smp-development-8.1` branches move (the kernel went from `1f9ef2d7` to
+`e215ef4c` between 2026-12-30 and 2027-01-01, with upstream's
+`xpack-development-8.1-posix` merged in). Before re-scaffolding:
+
+1. Refresh the suite (step 1) and read what changed since the commits the
+   workspaces record (`sourceCommit`, `kernel.commit`):
+   `git log --oneline <sourceCommit>..HEAD` in the suite and
+   `git log --oneline <kernel.commit>..HEAD` in `rtos`; for the tests,
+   `git diff --name-status <kernel.commit>..HEAD -- tests` in `rtos`. The
+   scaffolder reads only the kernel's `tests/`, not the suite's own
+   `tests/` folder.
+2. Run `discover` and note the new tests of each platform the workspaces
+   use.
+3. **New tests reach a workspace only if its selection allows it.** A
+   workspace that selects a whole platform (`"all": true` in
+   `scaffold.json`, such as `luckfox-lyra`) gets them with `--source` alone.
+   A workspace with a list of tests does not: re-scaffold it with
+   `--select`, naming the tests it already has **and** the new ones
+   (`--select` replaces the recorded list). On 2027-01-02:
+   `--select aarch64-rpi4b.clock-test,aarch64-rpi4b.smp-wake-test,aarch64-rpi4b.smp-cpu-online-test`
+   and
+   `--select cortexm-pico2.smp-test4,cortexm-pico2.smp-wake-test,cortexm-pico2.smp-cpu-online-test`.
+   The µTest++ and stdc++ options still come from `scaffold.json`.
+4. Check the kept files (step 5), then build and run (step 6).
+
+A board test may be a thin wrapper that `#include`s a portable source
+(`#include "../../../../sources/smp-wake-test/main.cpp"` in the Pico 2's
+`smp-wake-test`). The scaffolder keeps such a `tests/sources/<name>/` since
+2027-01-02; an older one pruned it and the build stopped with
+`fatal error: ../../../../sources/<name>/main.cpp: No such file or
+directory`.
+
+A board test may also be a group of tests two levels down, each folder
+with its own `main.cpp` (the Pi 4 B's `tutor`: 21 lessons, `1cpu` and
+`4cpu` each, 42 CTest cases and about 5000 build steps). `discover` lists
+the group as one test (`aarch64-rpi4b.tutor`), so a workspace gets it only
+when it selects the whole platform or names it; before 2027-01-02 the
+scaffolder copied it into every Pi 4 B workspace and it was built there.
+
 ## Step 5: local tests and local files
 
 A test or file made by hand survives a re-scaffold only when
@@ -168,7 +209,13 @@ load: a WeAct OpenOCD with no `UOS_HW_ADAPTER_SERIAL` takes the first
 CMSIS-DAP probe it finds.)
 
 **One hardware run at a time**, on the whole machine, unless each OpenOCD
-is pinned to its own probe by serial.
+is pinned to its own probe by serial. **Never run another board beside the
+Lyra**, even with each probe pinned: on 2027-01-02 every Lyra image load
+that overlapped a Pi 4 B run failed ("Failed to write memory at
+0x80110080", 5 tests), and the same tests passed alone. Ask the user to
+plug cables in before a run, not during it: the same day the Lyra lost its
+cores ("Could not initialize the APB-AP") in the test that was running
+when its USB cable went in.
 
 **Tests that wait for the PC** (a USB host tool, a TCP client): start the
 test, find the device the way the suite's `HOWTO.md` says (`lsusb -d
@@ -202,10 +249,10 @@ and stop. The board-by-board procedure is in the suite's `HOWTO.md`
 | Workspace | Board | Probe and notes |
 | --- | --- | --- |
 | `.` (root), `weactf411-spi-stdcpp` | WeAct STM32F411 | CMSIS-DAP; select with `UOS_HW_ADAPTER_SERIAL` when several probes are plugged in |
-| `pico2-smp-stdcpp` | Pico 2 (RP2350, 2x M33) | Raspberry Pi Debug Probe, `UOS_HW_ADAPTER_SERIAL`. If every case fails at once with `Failed to read memory at 0xe000ed00` / `Examination failed`, the RP2350 last booted a RISC-V image: ask the user to boot it once in Arm mode (BOOTSEL and an Arm `.uf2`) |
-| `rpi4b-smp` | Raspberry Pi 4 B, AArch64 | CMSIS-DAP JTAG probe on a Pico |
+| `pico2-smp-stdcpp` | Pico 2 (RP2350, 2x M33) | Raspberry Pi Debug Probe (`UOS_HW_ADAPTER_SERIAL=E6633861A34C2E38` here), `./run.sh --hwd`. If every case fails at once with `Failed to read memory at 0xe000ed00` / `Examination failed`, the RP2350 last booted a RISC-V image: ask the user to boot it once in Arm mode (BOOTSEL and an Arm `.uf2`) |
+| `rpi4b-smp` | Raspberry Pi 4 B, AArch64 | CMSIS-DAP JTAG probe on a Pico (`UOS_HW_ADAPTER_SERIAL=E661410403809139` here), `./run.sh --hwd`: the board and QEMU cases in one run. `mtp-eth-net` needs the Ethernet cable. `Invalid ACK` while loading an image is the debug link, not the test: ask the user to reset the board, then repeat that test |
 | `rpi-zero-2w-aarch32*`, `rpi-zero-2w-aarch64*` | Pi Zero 2 W | `PROBE=jlink` (default), `olimex`, `cmsis-dap` (with the JTAG probe on Pico, plus `UOS_HW_ADAPTER_SERIAL`); AArch32 needs the 32-bit boot. In the `*-usb-stdcpp` workspaces run the non-USB cases with `-R`, then each USB test alone: start it, wait for the gadget (`lsusb -d 1d6b:0104`), then run the test folder's `host_xfer.py` (pyusb, no serial port) |
-| `luckfox-lyra` | Luckfox Lyra (RK3506) | USB tests need the host tool of `smp_test6` |
+| `luckfox-lyra` | Luckfox Lyra (RK3506) | WCH-Link (`UOS_HW_ADAPTER_SERIAL=0001A0000001` here), `./run.sh --hwd-only`, about 30 minutes. The USB tests `smp_test6` and `smp_test7` need the host tool: `make` in `.../tests/smp_test6/host/` once, then, whenever the gadget `2207:0019` appears during the run, `output/usb_test_host --big <64 KiB file>`; the echo is `<file>.bak`, compare it. A watcher loop that polls `lsusb -d 2207:0019` does it unattended |
 | `riscv-mangopi-mq-pro` | MangoPi MQ-Pro (D1) | `UOS_MQPRO_LOADER=jtag` (the default here: openocd-d1 and the pico-d1-probe `1209:0001` on the microSD sniffer; no card, so the 4 SD card tests SKIP) or `UOS_MQPRO_LOADER=xfel` (no probe, the microSD card in; run the 4 SD card tests by name). Both need the board in FEL (`xfel version` answers) before the run. The runner (`cmake/jtag-run.cmake`) does `xfel ddr d1` and `xfel jtag` itself before each test: **never run them by hand first**; done twice, the FEL boot ROM stops answering ("usb bulk send error") until the user replugs the OTG cable |
 
 ## Rules that always apply
